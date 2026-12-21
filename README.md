@@ -108,6 +108,3 @@ GSM_REF_OPT=3 cargo bench
 CC=clang cargo test                          # build the C reference with clang
 ```
 
-## License
-
-Derived from libgsm by Jutta Degener and Carsten Bormann (TU Berlin) and distributed under the same permissive terms. See [COPYRIGHT](COPYRIGHT).
