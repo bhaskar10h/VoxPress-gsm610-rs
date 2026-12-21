@@ -1,0 +1,74 @@
+# GitLab CI/CD for gsm610: lint, bit-exact tests against the C reference,
+# no_std cross build, ffmpeg cross-check, and a manual benchmark job.
+
+stages: [image, lint, test, verify, bench]
+
+variables:
+  CI_IMAGE: $CI_REGISTRY_IMAGE/ci:latest
+  CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  CARGO_TERM_COLOR: always
+  CC: clang
+
+default:
+  image: $CI_IMAGE
+  cache:
+    key: cargo-$CI_COMMIT_REF_SLUG
+    paths: [.cargo/registry, .cargo/git, target/]
+
+# Build the CI image from the Dockerfile when it changes.
+ci-image:
+  stage: image
+  image: docker:27
+  services: [docker:27-dind]
+  cache: []
+  rules:
+    - changes: [Dockerfile]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$CI_IMAGE" .
+    - docker push "$CI_IMAGE"
+
+fmt:
+  stage: lint
+  script: cargo fmt --all -- --check
+
+clippy:
+  stage: lint
+  script: cargo clippy --all-targets --all-features -- -D warnings
+
+test:debug:
+  stage: test
+  # Debug build: overflow checks and debug_assert! invariants are active.
+  script: cargo test --all-features
+
+test:release-fuzz:
+  stage: test
+  variables:
+    GSM_FUZZ_FRAMES: "1000000"
+  script:
+    - cargo test --release --all-features
+    - cargo test --release --test bitexact -- --ignored
+
+no-std:
+  stage: verify
+  # The library must build for a bare-metal Cortex-M target (no std, no alloc).
+  script: cargo build --release --lib --target thumbv7em-none-eabihf
+
+forbid-unsafe:
+  stage: verify
+  script:
+    - "! grep -rn 'unsafe' src/ | grep -v 'forbid(unsafe_code)'"
+
+ffmpeg-crosscheck:
+  stage: verify
+  script: ./scripts/ffmpeg-crosscheck.sh
+
+bench:
+  stage: bench
+  when: manual
+  variables:
+    GSM_REF_OPT: "3"
+  script: cargo bench --bench codec
+  artifacts:
+    paths: [target/criterion/]
+    expire_in: 30 days

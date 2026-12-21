@@ -1,0 +1,11 @@
+[package]
+name = "gsm-ref"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Test-only FFI bindings to the vendored libgsm C reference (1.0.19), used to prove gsm610 is bit-exact"
+license-file = "libgsm/COPYRIGHT"
+links = "gsm"
+
+[build-dependencies]
+cc = "1"
